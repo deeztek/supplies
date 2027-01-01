@@ -1,7 +1,15 @@
 #!/bin/sh
+# Usage: sh install.sh [--https]    --https changes the certificate setup
 set -eu
 cd "$(dirname "$0")"
 umask 077
+. ./acme-lib.sh
+choose=no
+case "${1:-}" in
+  '') ;;
+  --https) choose=yes;;
+  *) echo 'Usage: sh install.sh [--https]' >&2; exit 1;;
+esac
 docker compose version >/dev/null
 command -v openssl >/dev/null
 mkdir -p secrets private backups
@@ -27,11 +35,24 @@ fi
 chmod 600 .env
 credsInput=/dev/null
 if [ -f "$creds" ]; then chmod 600 "$creds"; credsInput=$creds; fi
-if [ ! -e private/server.key ] && [ ! -e private/server.crt ]; then
+acme_enabled() {
+  env_value COMPOSE_FILE | grep -q 'compose\.acme\.yaml'
+}
+# set_env KEY VALUE. An empty value removes the key.
+set_env() {
+  sed "/^$1=/d" .env > .env.new
+  [ -z "$2" ] || printf '%s=%s\n' "$1" "$2" >> .env.new
+  chmod 600 .env.new
+  mv .env.new .env
+}
+newcert=
+if [ "$choose" = yes ] || { ! acme_enabled && [ ! -e private/server.key ] && [ ! -e private/server.crt ]; }; then
   echo "HTTPS setup"
   echo "1) Use an existing certificate and unencrypted private key"
   echo "2) Generate a self-signed certificate for a hostname"
-  printf 'Select 1 or 2: '
+  echo "3) Get a free Let's Encrypt certificate, renewed automatically"
+  echo "   (needs a public hostname and port 80 reachable from the internet)"
+  printf 'Select 1, 2 or 3: '
   read -r mode
   case "$mode" in
     1)
@@ -42,35 +63,73 @@ if [ ! -e private/server.key ] && [ ! -e private/server.crt ]; then
       test -s "$cert" && test -s "$key" || { echo "Missing certificate or key"; exit 1; }
       cp -- "$cert" private/new.crt
       cp -- "$key" private/new.key
+      newcert=yes
       ;;
     2)
       printf 'FQDN (e.g. supplies.example.com): '
       read -r host
-      printf '%s\n' "$host" | grep -Eq '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' || { echo 'Enter a full DNS hostname without a port or scheme.'; exit 1; }
-      [ "${#host}" -le 253 ] || exit 1
+      valid_host "$host" || { echo 'Enter a full DNS hostname without a port or scheme.'; exit 1; }
       openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -days 365 -subj '/CN=Supplies' -addext "subjectAltName=DNS:$host,DNS:localhost,IP:127.0.0.1" -keyout private/new.key -out private/new.crt
+      newcert=yes
       ;;
-    *) echo 'Choose 1 or 2.'; exit 1;;
+    3)
+      echo "The hostname will be listed in public certificate logs. Continuing accepts the"
+      echo "Let's Encrypt terms of service: https://letsencrypt.org/repository/"
+      printf 'Public hostname (e.g. supplies.example.com): '
+      read -r host
+      valid_host "$host" || { echo 'Enter a full DNS hostname without a port or scheme.'; exit 1; }
+      httpPort=${HTTP_PORT:-$(env_value HTTP_PORT)}
+      if acme_enabled; then
+        # The running proxy holds port 80, which the staging test needs.
+        docker compose stop https
+        trap 'docker compose start https' EXIT
+      fi
+      # Nothing is changed unless staging succeeds.
+      HTTP_PORT=$httpPort sh ./test-letsencrypt.sh "$host" </dev/null || { echo 'HTTPS settings were not changed.' >&2; exit 1; }
+      trap - EXIT
+      set_env ACME_HOST "$host"
+      set_env HTTP_PORT "${httpPort:-80}"
+      set_env COMPOSE_FILE compose.yaml:compose.acme.yaml
+      ;;
+    *) echo 'Choose 1, 2 or 3.'; exit 1;;
   esac
-  cert=private/new.crt
-  key=private/new.key
-else
-  cert=private/server.crt
-  key=private/server.key
 fi
-openssl x509 -in "$cert" -checkend 0 -noout
-certpub=$(openssl x509 -in "$cert" -pubkey -noout)
-keypub=$(openssl pkey -in "$key" -passin pass: -pubout)
-[ "$certpub" = "$keypub" ] || { echo 'Certificate and key do not match.'; exit 1; }
-if [ "$cert" = private/new.crt ]; then
-  mv "$cert" private/server.crt
-  mv "$key" private/server.key
+if [ -n "$newcert" ] || ! acme_enabled; then
+  if [ -n "$newcert" ]; then
+    cert=private/new.crt
+    key=private/new.key
+  else
+    cert=private/server.crt
+    key=private/server.key
+  fi
+  openssl x509 -in "$cert" -checkend 0 -noout
+  certpub=$(openssl x509 -in "$cert" -pubkey -noout)
+  keypub=$(openssl pkey -in "$key" -passin pass: -pubout)
+  [ "$certpub" = "$keypub" ] || { echo 'Certificate and key do not match.'; exit 1; }
+  if [ -n "$newcert" ]; then
+    mv "$cert" private/server.crt
+    mv "$key" private/server.key
+    set_env COMPOSE_FILE ''
+  fi
+  chmod 600 private/server.key
 fi
-chmod 600 private/server.key
 docker compose config -q
 docker compose up -d --build --wait db app backup
 docker compose exec -T app python -c 'from app import accounts,db; accounts.initialize(db)' < "${credsInput:-/dev/null}"
 docker compose up -d --no-deps --force-recreate https
+if acme_enabled; then
+  host=$(env_value ACME_HOST)
+  echo "Waiting for the Let's Encrypt certificate for $host..."
+  if ! wait_for_certificate "$host" docker compose; then
+    echo "No certificate yet for $host. nginx will keep trying." >&2
+    explain_acme_failure docker compose
+    exit 1
+  fi
+  printf '%s\n' "$served" | openssl x509 -noout -issuer -enddate
+  if [ "$(env_value BIND_IP)" = 127.0.0.1 ]; then
+    echo 'Supplies only accepts connections from this host. To change that, edit BIND_IP in .env and rerun.'
+  fi
+fi
 echo 'Supplies installed. See .env for the address.'
 if [ -f "$creds" ]; then
   echo "First sign-in: $creds (only valid until that password is changed)."
