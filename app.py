@@ -34,7 +34,7 @@ accounts.register(app,db)
 
 @app.get('/')
 def home():
-    return send_file('index.html')
+    return send_file('index.html' if g.stage=='ready' else 'signin.html')
 
 @app.get('/state')
 def state():
@@ -53,7 +53,9 @@ def check(ok,msg='Invalid entry'):
         abort(400,msg)
 
 @app.errorhandler(400)
+@app.errorhandler(401)
 @app.errorhandler(409)
+@app.errorhandler(429)
 def invalid(e):
     return e.description,e.code,{'Content-Type':'text/plain'}
 

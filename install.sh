@@ -24,6 +24,8 @@ creds=secrets/def_creds.txt
 if [ ! -f "$creds" ] && ! has_database; then
   printf 'Username: admin\nPassword: %s\n' "$(openssl rand -hex 20)" > "$creds"
 fi
+# Encrypts authenticator secrets, so database backups do not reveal them.
+grep -q '^TOTP_KEY=' .env || printf '\nTOTP_KEY=%s\n' "$(openssl rand -hex 32)" >> .env
 chmod 600 .env
 credsInput=/dev/null
 if [ -f "$creds" ]; then chmod 600 "$creds"; credsInput=$creds; fi
