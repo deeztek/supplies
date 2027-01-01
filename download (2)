@@ -1,0 +1,14 @@
+/.env*
+/secrets/
+/private/
+/database/
+/backups/
+/exports/
+__pycache__/
+*.pyc
+*.key
+*.crt
+*.dump
+*.zip
+def_creds.txt
+login.txt

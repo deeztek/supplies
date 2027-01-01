@@ -1,0 +1,493 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Supplies Â· Inventory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#ecf4ff;font:15px system-ui;color-scheme:dark}header,.line,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:0 4%;border-bottom:1px solid #293f5b;gap:40px}strong{font-size:21px;letter-spacing:-.5px}span,.mint{color:#52daba}nav{gap:2px}button,input,select,textarea{font:inherit;border-radius:7px;padding:10px 13px;color:inherit;border:1px solid #344b68;background:#17263c;max-width:100%}button{cursor:pointer;font-weight:550;white-space:nowrap}button:hover{border-color:#52daba;color:#52daba}nav button{background:none;padding:20px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;color:#bad0ec}.active{border-color:#ffd54a;color:#ffd54a}.primary,.primary:hover{background:#52daba;color:#081923;border-color:transparent}.danger,#error{color:#ffa895}main{width:92%;max-width:1400px;margin:32px auto}h1,h2,p{margin:0}h1{font-size:29px;letter-spacing:-.8px}h2{font-size:19px}.space{flex:1}article,dialog{background:#142239;border:1px solid #293f5b;border-radius:13px;padding:20px;margin:18px 0}dialog{margin:auto;color:inherit;width:630px;max-width:95vw}dialog::backdrop{background:#020814bd}.grid,.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px}.stats{grid-template-columns:repeat(4,1fr)}.stats b{display:block;font-size:30px;margin-top:6px}.stats article{margin-bottom:0}small,p,label,th{color:#9cb6d7}label{display:grid;gap:5px;font-size:14px;min-width:0}label>*{width:100%;color:white}form{display:grid;gap:17px}.wide{grid-column:1/-1}.scroll{overflow:auto;padding:0}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:14px 16px;border-bottom:1px solid #293f5b;white-space:nowrap}th{font-size:12px;text-transform:uppercase;letter-spacing:1px;background:#17263c}td button{font-size:13px;padding:7px 10px;margin:2px}td:last-child{text-align:right}td:first-child{text-align:left}small{display:block;margin-top:4px}#scan{flex:1;min-width:160px;background:#0b182b}input:focus,select:focus{outline:2px solid #52daba}#msg{color:#ffd54a;margin:10px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#52daba}img{vertical-align:middle}#labelpic{width:100%}.empty{text-align:center;padding:54px 15px}.empty p{margin:10px auto 22px;max-width:460px}footer{margin-top:25px;font-size:12px;color:#90accf}summary{cursor:pointer}details{max-width:380px}
+@media(max-width:780px){header{gap:4px;padding-top:13px}nav{flex-wrap:nowrap;overflow:auto;width:100%}nav button{padding:13px 9px}.stats{grid-template-columns:1fr 1fr;gap:8px}.stats article{margin-top:6px;padding:12px}main{margin:18px auto}.grid{grid-template-columns:1fr}article{padding:14px}.scroll{padding:0}h1{font-size:24px}.line{gap:8px}}
+@media print{body{background:white;color:black}header,button,select,input,footer,#msg,#reader,.stats{display:none}article,.scroll{overflow:visible;background:white;border:none}td,th{white-space:normal;padding:4px;color:black;background:white;font-size:10pt}body:has(dialog[open]) main{display:none}dialog[open]{position:static;background:white;color:black;border:0}dialog a{display:none}}
+.branch.site{margin:18px 0;background:#142239;border:1px solid #293f5b;border-radius:12px;padding:14px}.branch .branch{margin-left:14px;padding-left:16px;border-left:2px solid #344b68}.branch>.line{padding:10px 0;border-bottom:1px solid #293f5b}.branch button{padding:7px 10px;font-size:14px}.site>.line b{color:#ffd54a;font-size:20px}.branch small{text-transform:uppercase;font-size:11px;letter-spacing:1px}.branch .space{min-width:120px;overflow-wrap:anywhere}@media(max-width:650px){.branch .branch{margin-left:2px;padding-left:8px}.branch .space{flex-basis:100%}.branch button{font-size:13px;padding:7px}}
+.pager{margin:12px 0;font-size:14px;gap:8px}.pager>*{padding:6px 9px}.branch button.branchname{background:none;border:none;padding:3px 0;font-size:16px;color:#52daba;white-space:normal;text-align:left}.site>.line .branchname{color:#ffd54a;font-size:19px}button:disabled{opacity:.45;cursor:default}@media(max-width:560px){.pager p{flex-basis:100%}.pager{gap:4px}.pager>*{padding:5px}}
+.labels input{width:76px;padding:7px}.labels th,.labels td{padding:6px;text-align:left}.labels th{position:sticky;top:0;z-index:1}#labelForm{gap:12px}#sheet .grid{margin-top:10px;grid-template-columns:1fr 1fr}#labelForm [hidden]{display:none}
+</style>
+<header><strong><span>â–¥</span> Supplies</strong><nav id=nav></nav></header>
+<main><div id=heading class=line></div><div id=stats></div><article id=reader><form class=line id=scanform><input autocomplete=off id=scan placeholder="Scan a location, UPC or internal barcode" aria-label=Barcode><button class=primary>Scan</button><button type=button onclick="findProduct()">No barcode? Find or add</button><select id=target aria-label="Receiving location"></select></form></article><p id=msg role=status></p><div id=tools class=line></div><div id=results></div><footer>Product data and images from <a href="https://world.openfoodfacts.org/" target=_blank>Open Food Facts</a> Â· ODbL / CC BY-SA Â· Verify details against the packaging.</footer></main>
+<dialog id=modal></dialog>
+<script>
+const $=s=>document.getElementById(s), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let D,page='Inventory',admin='location',report='On hand',site='',query='',type='',target='',events=[],csv=[],headers=[]
+const pages=['Inventory','Products','Containers','Reports','History','Administration'], titles={location:'Sites & locations',site:'Sites',category:'Categories',unit:'Units',product:'Products',lot:'Stock'}
+const entries=o=>Object.entries(o),nameOf=(k,id)=>D[k][id]?.name||id,loc=id=>{
+ let l=D.location[id];if(!l)return id
+ return (l.parent?loc(l.parent):nameOf('site',l.site))+' / '+l.name
+}
+const expanded=new Set()
+function toggleBranch(id){
+ if(expanded.has(id))expanded.delete(id);else expanded.add(id)
+ locationTree()
+}
+function locationTree(){
+ const sorted=o=>entries(o).sort((a,b)=>a[1].name.localeCompare(b[1].name,undefined,{numeric:true}))
+ function branch(id,v,level){
+  let root=level==='site',path=root?v.name:loc(id)
+  let children=sorted(D.location).filter(([,x])=>root?x.site===id&&!x.parent:x.parent===id).map(([i,x])=>branch(i,x,x.level||'area')).join('')
+  if(!children&&!path.toLowerCase().includes(query)&&!id.toLowerCase().includes(query))return ''
+  let actions=({site:['area'],area:['rack','floor'],rack:['shelf']}[level]||[]).map(k=>btn('+ Add '+k,"child('"+id+"','"+k+"')",'mint')).join('')
+  let open=query||expanded.has(id)
+  let title=children&&!query?'<button class=branchname aria-expanded="'+!!open+'" onclick="toggleBranch(\''+id+'\')">'+(open?'▾ ':'▸ ')+esc(v.name)+'</button>':'<b>'+esc(v.name)+'</b>'
+  return '<section class="branch '+level+'"><div class=line><div class=space>'+title+'<small>'+level+' · '+id+'</small></div>'+actions+editBtn(root?'site':'location',id)+(root?'':labelBtn(id))+'</div>'+(open?children:'')+'</section>'
+ }
+ $('results').innerHTML=sorted(D.site).map(([i,v])=>branch(i,v,'site')).join('')||'<article>No sites found. Use + Add site to start.</article>'
+}
+function child(id,level){
+ let root=level==='area'
+ edit('location','','Add',{site:root?id:D.location[id].site,parent:root?'':id,level,name:level==='floor'?'Floor':''})
+}
+function storage(l){return loc(l.location)+(l.container?' / '+D.container[l.container].name+' ('+l.container+')':'')}
+function contents(id){
+ let c=D.container[id]
+ show('<h2>'+esc(c.name)+' · '+id+'</h2><p>'+esc(loc(c.location))+'</p>'+ (entries(D.lot).filter(([,l])=>l.container===id).map(([i,l])=>'<article>'+esc(D.product[l.product].name+' · '+quantityText(l,D.product[l.product])+' · '+i)+' '+editBtn('lot',i,'Move','Move')+editBtn('lot',i,'Use','Consume')+'</article>').join('')||'<p>Empty container</p>')+btn('Edit / Move',"edit('container','"+id+"','Change')")+btn('Close',"$('modal').close()"))
+}
+function picker(id,caption,allowBoxes=true){
+ let chain=[]
+ while(id){chain.unshift(id);id=D.location[id].parent}
+ if(chain.length)chain.unshift(D.location[chain[0]].site)
+ else if(site)chain.push(site)
+ function build(){
+  let html='',last=''
+  for(let i=0;i<4;i++){
+   let parent=chain[i-1]
+   let choices=i===0?entries(D.site):entries(D.location).filter(([,v])=>i===1?v.site===parent&&!v.parent:v.parent===parent)
+   if(!choices.length)break
+   let items=choices.map(([k,v])=>[k,v.name]).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}))
+   html+='<label>'+['Site','Area','Rack or floor','Shelf'][i]+'<select '+(i<2?'required':'')+'>'+opts([['',i<2?'Select…':'Store directly here'],...items],chain[i])+'</select></label>'
+   if(!chain[i])break
+   if(i)last=chain[i]
+  }
+  let el=$('picker')
+  el.innerHTML='<b class=wide>'+caption+'</b>'+html+'<input type=hidden name=location value="'+last+'">'
+  let boxes=entries(D.container).filter(([,c])=>c.location===last)
+  if(allowBoxes&&boxes.length)el.insertAdjacentHTML('beforeend','<label>Container<select name=container>'+opts([['','Outside a container'],...boxes.map(([i,c])=>[i,c.name+' · '+i])],'')+'</select></label>')
+  el.querySelectorAll('select:not([name=container])').forEach((x,i)=>x.onchange=()=>{chain=chain.slice(0,i);if(x.value)chain.push(x.value);build()})
+ }
+ build()
+}
+const opts=(pairs,value)=>pairs.map(([k,v])=>'<option value="'+esc(k)+'" '+(k===value?'selected':'')+'>'+esc(v)+'</option>').join('')
+const choices=(k,value,blank)=>opts([['',blank||'Selectâ€¦'],...entries(D[k]).map(([i,x])=>[i,k==='location'?loc(i):x.name]).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}))],value)
+const btn=(t,fn,c='')=>'<button type=button class="'+c+'" onclick="'+fn+'">'+t+'</button>'
+const editBtn=(k,id,t='Edit',a='Change')=>btn(t,"edit('"+k+"','"+id+"','"+a+"')")
+const labelBtn=id=>btn('Label',"label('"+id+"')")
+const today=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+const days=l=>l.expires?(Date.parse(l.expires)-Date.parse(today()))/86400000:Infinity
+async function api(path,obj){
+ let r=await fetch('/'+path,obj?{method:'POST',headers:{'Content-Type':'application/json','X-Supplies':'1'},body:JSON.stringify(obj)}:{cache:'no-store'})
+ if(!r.ok)throw Error(r.status>=500?'Service unavailable. Try again.':await r.text())
+ return r.json()
+}
+function notice(s){$('msg').textContent=s}
+async function refresh(p=page){
+ try{D=await api('state');if(!D.location[target])target='';if(!D.site[site])site=''
+ if(p==='History')events=await api('events')
+ page=p;query='';type='';notice('');draw()}catch(e){notice(e.message)}
+}
+async function users(){
+ try{
+  const list=await api('accounts')
+  show('<h2>Users</h2>'+list.map((u,i)=>'<div class=line style="margin:16px 0"><div class=space>'+esc(u.username)+'<small>'+(u.admin?'Administrator':'Inventory user')+'</small></div>'+btn('Change password','accountEdit('+i+')')+(u.username===D.me?'':btn('Remove','accountRemove('+i+')','danger'))+'</div>').join('')+'<p id=accountError></p><div class=line>'+(D.isAdmin?btn('+ Add user','accountEdit(-1)','primary'):'')+btn('Close',"$('modal').close()")+'</div>')
+  window.accountRemove=async i=>{
+   let username=list[i].username
+   if(!confirm('Remove '+username+'?'))return
+   try{await api('accounts',{username,action:'remove'});await users()}catch(e){$('accountError').textContent=e.message}
+  }
+  window.accountEdit=i=>{
+   let add=i===-1,name=add?'':list[i].username
+   show('<form id=accountForm><h2>'+(add?'Add user':'Change password for '+esc(name))+'</h2>'+
+    (add?input('username','Username','','text','required maxlength=64 pattern="[A-Za-z0-9_.\\-]+"')+'<label>Role<select name=role><option value=user>Inventory user</option><option value=admin>Administrator</option></select></label>':'')+
+    input('password','New password (12–128 characters)','','password','required minlength=12 maxlength=128 autocomplete=new-password')+
+    input('repeat','Confirm password','','password','required autocomplete=new-password')+'<p id=accountError class=danger></p><div class=line>'+btn('Back','users()')+'<button class=primary>Save</button></div></form>')
+   $('accountForm').onsubmit=async e=>{
+    e.preventDefault()
+    const f=e.target.elements
+    if(f.password.value!==f.repeat.value)return $('accountError').textContent='Passwords do not match.'
+    try{
+     await api('accounts',{username:add?f.username.value:name,action:add?'add':'password',admin:add&&f.role.value==='admin',password:f.password.value})
+     if(name===D.me){$('modal').close();notice('Password changed. Sign in with your new password.');location.reload()}
+     else await users()
+    }catch(err){$('accountError').textContent=err.message}
+   }
+  }
+ }catch(e){notice(e.message)}
+}
+
+function draw(){
+ $('nav').innerHTML=pages.map(p=>btn(p,"refresh('"+p+"')",page===p?'active':'')).join('')
+ let inv=page==='Inventory',rep=page==='Reports',adm=page==='Administration',catalog=page==='Products',kind=page==='Containers'?'container':adm?(admin==='location'?'site':admin):catalog?'product':'lot'
+ $('heading').innerHTML='<h1>'+page+'</h1><div class=space></div>'+(adm?btn(D.isAdmin?'Users':'My password','users()')+btn('Export label data','exportLabels()'):'')+(inv?btn('Export CSV','download()')+btn('Export label data','exportLabels()'):'')+(rep||page==='History'?btn('Export CSV','download()')+btn('Print','print()'):btn('+ Add '+(inv?'stock':kind),"edit('"+kind+"','','Add')",'primary'))
+ $('reader').style.display=inv||catalog||page==='Containers'?'':'none'
+ $('target').innerHTML=choices('location',target,'Receiving location')
+ $('tools').innerHTML=(adm?'<select onchange="admin=this.value;refresh()">'+opts(entries(titles).filter(([i])=>i!=='lot'&&i!=='site'),admin)+'</select>':'')+
+ (rep?'<select onchange="report=this.value;render()">'+opts(['On hand','By category','Expiring in 30 days','Expired','Missing expiration','Low stock','Out of stock','Inventory value','Nutrition'].map(x=>[x,x]),report)+'</select>':'')+
+ (inv||rep?'<select onchange="site=this.value;render()">'+choices('site',site,'All sites')+'</select>':'')+
+ (inv||rep||catalog?'<select onchange="type=this.value;render()">'+opts([['','All types'],['Food','Food'],['Supplies','Supplies']],type)+'</select>':'')+
+ '<input class=space placeholder="Search recordsâ€¦" oninput="query=this.value.toLowerCase();render()">'
+ render();if(inv||catalog)$('scan').focus()
+}
+let current=1,limit=Number(localStorage.getItem('suppliesRows'))||10,lastFilter='',printing=false
+function turn(n){
+ current=n;render()
+ $('tools').scrollIntoView({block:'nearest'})
+}
+function sizePage(n){
+ limit=Number(n);localStorage.setItem('suppliesRows',limit);turn(1)
+}
+window.addEventListener('beforeprint',()=>{if(D){printing=true;render()}})
+window.addEventListener('afterprint',()=>{if(D){printing=false;render()}})
+function render(){
+ labelLots=[]
+ let filter=JSON.stringify([page,admin,report,site,query,type])
+ if(lastFilter!==filter){current=1;lastFilter=filter}
+ let inv=page==='Inventory', rep=page==='Reports',rows=[],actions=[],summary='',lots=entries(D.lot).filter(([i,l])=>!site||D.location[l.location].site===site)
+ const matches=x=>JSON.stringify(x).toLowerCase().includes(query)
+ const add=(r,a='')=>{rows.push(r);actions.push(a)}
+ const cat=p=>nameOf('category',p.category),unit=p=>nameOf('unit',p.unit)
+ let products=entries(D.product).filter(([i,p])=>cat(p).startsWith(type))
+ lots=lots.filter(([i,l])=>cat(D.product[l.product]).startsWith(type))
+ $('stats').innerHTML=inv?'<div class=stats>'+[['Products in stock',new Set(lots.map(([,l])=>l.product)).size],['Stock lots',lots.length],['Expiring Â· 30 days',lots.filter(([,l])=>days(l)>=0&&days(l)<=30).length],['Expired',lots.filter(([,l])=>days(l)<0).length]].map(([k,v],i)=>'<article><p>'+k+'</p><b class="'+['mint','','active','danger'][i]+'">'+v+'</b></article>').join('')+'</div>':''
+ if(page==='Administration'&&admin==='location')return locationTree()
+ if(page==='Containers'){
+  headers=['Container','Barcode','Location','Lots']
+  for(let [id,c] of entries(D.container)){
+   let content=entries(D.lot).filter(([,l])=>l.container===id)
+   let row=[c.name,id,loc(c.location),content.length]
+   if(matches([row,content.map(([,l])=>D.product[l.product].name)]))add(row,btn('Contents',"contents('"+id+"')")+editBtn('container',id,'Edit / Move')+btn('Export ID',"containerFile('"+id+"')"))
+  }
+ }else if(page==='History'){
+ headers=['When','Action','Record','Origin','Reason']
+ for(let e of events)if(matches(e))add([new Date(e.time).toLocaleString(),e.action,e.kind+' '+e.id,e.source,e.reason],'<details><summary>Changes</summary><pre>'+esc(JSON.stringify(e,null,2))+'</pre></details>')
+ }else if(page==='Administration'&&admin!=='product'){
+ headers=['Name','ID']
+ for(let [i,v] of entries(D[admin])){let r=[admin==='location'?loc(i):v.name,i];if(matches(r))add(r,editBtn(admin,i)+(admin==='location'?labelBtn(i):''))}
+ }else if(page==='Products'||page==='Administration'||rep&&['Low stock','Out of stock'].includes(report)){
+ headers=['Product','Product ID','UPC','Category','On hand','Minimum']
+ for(let [i,p] of products){
+ let n=lots.reduce((s,[,l])=>s+(l.product===i?l.qty:0),0)
+ if(rep&&(report==='Low stock'?!(n<Number(p.minimum)):n>0))continue
+ let r=[p.name,i,p.upc,cat(p),+n.toFixed(6)+' '+unit(p),p.minimum]
+ if(matches([r,p]))add(r,rep?'':btn('Receive',"receive('"+i+"')")+editBtn('product',i)+labelBtn(i))}
+ }else{
+ let value=rep&&report==='Inventory value',nutrition=rep&&report==='Nutrition',group=rep&&report==='By category',groups=new Map(),total=0,missing=0
+ headers=group?['Category','Unit','Quantity']:['Product','Location','Quantity','Expires','Lot',...(inv?[]:['Category','UPC','Purchased','Made','Batch',...(value?['Value']:nutrition?['Serving','kcal / serving','Nutrients / serving']:[])])]
+ for(let [i,l] of lots.sort((a,b)=>days(a[1])-days(b[1]))){
+ let p=D.product[l.product],d=days(l)
+ if(!matches([p,i,l,storage(l),cat(p)]))continue
+ if(rep&&({'Expired':d>=0,'Expiring in 30 days':d<0||d>30,'Missing expiration':!!l.expires})[report])continue
+ if(group){let key=JSON.stringify([cat(p),unit(p)]);groups.set(key,(groups.get(key)||0)+l.qty);continue}
+ if(value){if(l.cost==='')missing++;else total+=l.qty*l.cost}
+ if(inv)labelLots.push({...l,id:i})
+ add([p.name,storage(l),quantityText(l,p),l.expires||'â€”',i,...(inv?[]:[cat(p),p.upc,l.purchased,l.made,l.batch,...(value?[l.cost===''?'Unknown':(l.qty*l.cost).toFixed(2)]:nutrition?[p.serving,p.calories,p.nutrition]:[])])],
+ inv?editBtn('lot',i,'Use','Consume')+editBtn('lot',i,'Move','Move')+editBtn('lot',i)+labelBtn(i):'')}
+ for(let [k,n] of groups)add([...JSON.parse(k),+n.toFixed(6)])
+ if(value)summary='Known value '+total.toFixed(2)+' Â· '+missing+' lots without a cost'
+ }
+ csv=rows
+ let count=rows.length,pagesCount=Math.max(1,Math.ceil(count/limit))
+ current=Math.max(1,Math.min(current,pagesCount))
+ let offset=(current-1)*limit
+ let pager=''
+ if(!printing){
+  rows=rows.slice(offset,offset+limit)
+  actions=actions.slice(offset,offset+limit)
+  if(count>10)pager='<div class="line pager"><p class=space>'+(offset+1)+'–'+(offset+rows.length)+' of '+count+'</p><select aria-label="Rows per page" onchange="sizePage(this.value)">'+opts([10,25,50].map(n=>[n,n+' rows']),limit)+'</select><button '+(current===1?'disabled':'')+' onclick="turn(current-1)">Previous</button><span>'+current+' / '+pagesCount+'</span><button '+(current===pagesCount?'disabled':'')+' onclick="turn(current+1)">Next</button></div>'
+ }
+ let setup=inv&&!entries(D.location).length
+ $('results').innerHTML=rows.length?pager+'<p style="margin-top:16px">'+summary+'</p><article class=scroll><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+(actions.some(Boolean)?'<th></th>':'')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr>'+r.map((v,j)=>'<td class="'+(headers[j]==='Expires'&&v<today()?'danger':'')+'">'+esc(v)+'</td>').join('')+(actions[i]?'<td>'+actions[i]+'</td>':'')+'</tr>').join('')+'</tbody></table></article>'+pager:
+ '<article class=empty><h2>'+(setup?'Where do you store your supplies?':'No matching records')+'</h2><p>'+(setup?'Start with a site, then add an area. Manage racks, floors and shelves in Administration.':inv?'Scan a barcode or add stock to get started.':'')+'</p>'+(setup&&!entries(D.site).length?btn('+ Add site',"edit('site')",'primary'):setup?btn('+ Add location',"edit('location','','Add')",'primary'):'')+'</article>'
+}
+</script>
+<script>
+function download(){
+ if(page==='Inventory'){
+  return saveCSV(['Product','Short description','Product ID','UPC','Location','Lot','Total units','Unit','Cases','Units per case','Loose units','Expires'],labelLots.map(l=>{
+   let p=D.product[l.product]
+   return [p.name,p.short||p.name,l.product,p.upc,storage(l),l.id,l.qty,unitText(p),l.cases||0,l.caseSize||'',loose(l),l.expires]
+  }))
+ }
+ saveCSV(headers,csv)
+}
+function saveCSV(headers,csv){
+ let lines=[headers,...csv].map(r=>r.map(v=>'"'+String(v??'').replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(','))
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}));a.download='supplies-'+today()+'.csv';a.click();URL.revokeObjectURL(a.href)
+}
+function show(html){
+ $('modal').innerHTML=html
+ if(!$('modal').open)$('modal').showModal()
+}
+$('modal').onclose=()=>$('scan').focus()
+function label(i){
+ let l=D.lot[i],title=l?D.product[l.product].name:D.product[i]?.name||loc(i)
+ show('<h2>'+esc(title)+'</h2><p>'+esc(l?[l.batch,l.expires].filter(Boolean).join(' Â· '):'')+'</p><img id=labelpic src="/label/'+i+'"><div class=line><a download="'+i+'.png" href="/label/'+i+'">Download PNG</a>'+(l?btn('Product labels',"exportLabels(D.lot['"+i+"'])"):'')+btn('Print','print()')+btn('Close',"$('modal').close()")+'</div>')
+}
+const cleanName=x=>String(x||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+function productMatches(text){
+ let q=cleanName(text),words=q.split(' ')
+ return entries(D.product).filter(([i,p])=>{
+  let hay=cleanName([i,p.name,p.description,p.brand,p.size,p.upc,nameOf('category',p.category)].join(' '))
+  return words.every(w=>hay.includes(w))||q.length>=4&&cleanName(p.name).length>=4&&q.includes(cleanName(p.name))
+ }).sort(([,a],[,b])=>Number(cleanName(b.name)===q)-Number(cleanName(a.name)===q)||a.name.localeCompare(b.name))
+}
+function productRows(list){
+ let amounts={}
+ for(let l of Object.values(D.lot))amounts[l.product]=(amounts[l.product]||0)+l.qty
+ return list.map(([id,p])=>'<div class=line style="padding:12px 0;border-bottom:1px solid #344b68"><div class=space><b>'+esc(p.name)+'</b><small>'+esc([p.brand,p.size,id,nameOf('category',p.category)].filter(Boolean).join(' · '))+'</small><small>'+esc(+(amounts[id]||0).toFixed(6)+' '+nameOf('unit',p.unit))+' on hand across all sites</small></div>'+btn('Receive',"receive('"+id+"')",'mint')+'</div>').join('')
+}
+function findProduct(text=''){
+ show('<form id=finder><h2>Find or add a product</h2>'+input('term','Search all products, including out of stock',text,'search','placeholder="Name, brand, size or description" autocomplete=off')+'<div id=matches style="max-height:45vh;overflow:auto"></div><div class=line>'+btn('Cancel',"$('modal').close()")+'<div class=space></div><button type=button class=primary id=createProduct>+ New product</button></div></form>')
+ let term=$('finder').elements.term
+ let first=0
+ let bar=document.createElement('div')
+ bar.className='line'
+ $('matches').after(bar)
+ function update(){
+  let list=productMatches(term.value)
+  bar.innerHTML=list.length>6?'<p class=space>'+(first+1)+'–'+Math.min(first+6,list.length)+' of '+list.length+'</p><button type=button '+(first?'':'disabled')+'>Previous</button><button type=button '+(first+6>=list.length?'disabled':'')+'>Next</button>':''
+  bar.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{first+=i?6:-6;update()})
+  $('matches').innerHTML=productRows(list.slice(first,first+6))||'<p>No matches in your product catalog.</p>'
+  $('createProduct').disabled=!!cleanName(term.value)&&list.some(([,p])=>cleanName(p.name)===cleanName(term.value))
+  $('matches').scrollTop=0
+ }
+ $('finder').onsubmit=e=>e.preventDefault()
+ $('createProduct').onclick=()=>edit('product','','Add',{name:term.value.trim(),receiving:true})
+ term.oninput=()=>{first=0;update()};update();term.focus()
+}
+let labelLots=[]
+function unitText(p){
+ let u=nameOf('unit',p.unit)
+ return /^each$/i.test(u)?'EA':u.toUpperCase()
+}
+function loose(l){return +(l.qty-(l.cases||0)*(l.caseSize||0)).toFixed(6)}
+function quantityText(l,p){
+ let u=unitText(p)
+ return l.qty+' '+u+(l.cases?' ('+l.cases+' CS × '+l.caseSize+' + '+loose(l)+' loose)':'')
+}
+function packing(form,v,action){
+ let f=form.elements,q=f.qty,n=f.cases,size=f.caseSize,add=action==='Add'
+ function update(){
+  let p=D.product[add?f.product.value:v.product],u=unitText(p)
+  let total=+(Number(q.value)+Number(n.value)*Number(size.value)).toFixed(6)
+  $('packTotal').textContent='Total: '+total+' '+u+(v.qty?' · On hand: '+quantityText(v,p):'')
+  n.max=['Move','Consume'].includes(action)?v.cases||0:1000000000
+ }
+ function reset(){
+  size.value=add?D.product[f.product.value].caseSize||'':v.caseSize||''
+  n.value=action==='Change'?v.cases||0:0
+  q.value=action==='Change'?loose(v):action==='Move'?0:1
+  update()
+ }
+ if(add)f.product.onchange=reset
+ if(action==='Move'||action==='Consume')size.readOnly=true
+ let entered=false
+ q.oninput=()=>{entered=true;update()}
+ n.oninput=()=>{
+  if(!entered&&action!=='Change'&&action!=='Move')q.value=Number(n.value)>0?0:1
+  update()
+ }
+ size.oninput=update
+ reset()
+}
+function exportLabels(single){
+ const options=(k,rows)=>'<label>'+k+'<select name="'+k+'">'+opts([['','All'],...rows.sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}))],'')+'</select></label>'
+ const named=k=>entries(D[k]).map(([i,v])=>[i,v.name])
+ const all=entries(D.lot).map(([id,l])=>({...l,id}))
+ const batches=[...new Set(all.map(l=>l.batch).filter(Boolean))].map(x=>[x,x])
+ show('<form id=labelForm><div class=line><h2 class=space>Export label data</h2><select name=fmt aria-label="File format"><option value=xlsx>Excel (.xlsx)</option><option value=csv>CSV (.csv)</option></select></div>'+
+ '<div class=grid><label>Include<select name=scope><option value=all>All inventory</option><option value=catalog>Entire catalog</option>'+(page==='Inventory'?'<option value=current>Current inventory results</option>':'')+'</select></label>'+options('Site',named('site'))+options('Location',entries(D.location).map(([i])=>[i,loc(i)]))+options('Container',entries(D.container).map(([i,c])=>[i,c.name+' · '+i]))+options('Type',[['Food','Food'],['Supplies','Supplies']])+options('Category',named('category'))+options('Batch',batches)+'<label>Find products<input name=term type=search placeholder="Name, brand, ID or UPC"></label></div>'+
+ '<div class=line><button type=button id=selAll>Select all</button><button type=button id=none>Clear all</button><button type=button id=one>One per product</button><button type=button id=amount>Match stock</button></div>'+
+ '<div style="max-height:34vh;overflow:auto"><table class=labels><thead><tr><th>Pick</th><th>Product</th><th>On hand</th><th>Labels</th></tr></thead><tbody id=pickRows></tbody></table></div>'+
+ '<small>Counts use matching stock only. Each label adds one file row. Match stock rounds fractional quantities up.</small><p id=labelError></p><div class=line><span class=space id=tally></span>'+btn('Cancel',"$('modal').close()")+'<button class=primary>Download file</button></div></form>')
+ const form=$('labelForm'),f=form.elements,counts=new Map()
+ let rows=[],visible=[]
+ f.scope.value=single?'catalog':page==='Inventory'&&(site||query||type)?'current':'all'
+ function tally(){
+  const selected=rows.filter(r=>counts.get(r.id)>0)
+  let total=selected.reduce((a,r)=>a+counts.get(r.id),0)
+  let hidden=selected.filter(r=>!visible.includes(r)).length
+  $('tally').textContent=selected.length+' of '+rows.length+' selected · '+total+' labels'+(hidden?' ('+hidden+' selected outside search)':'')
+  $('labelError').textContent=total>1000?'Maximum 1,000 rows per file.':''
+  form.querySelector('.primary').disabled=!total||total>1000
+ }
+ function drawRows(){
+  const q=cleanName(f.term.value)
+  visible=rows.filter(({p,id})=>cleanName([p.name,p.short,p.brand,p.upc,p.description,id].join(' ')).includes(q))
+  $('pickRows').innerHTML=visible.map(({p,id,n})=>{
+   let c=counts.get(id)||0
+   return '<tr><td><input type=checkbox style="width:18px;height:18px" aria-label="Select '+esc(p.name)+'" '+(c?'checked':'')+'></td><td style="white-space:normal">'+esc(p.name)+'<small>'+esc([id,p.brand,p.size].filter(Boolean).join(' · '))+'</small></td><td>'+n+' '+esc(unitText(p))+'</td><td><input type=number aria-label="Labels for '+esc(p.name)+'" min=0 max=1000 step=1 value="'+c+'"></td></tr>'
+  }).join('')||'<tr><td colspan=4>No matching products</td></tr>'
+  visible.forEach(({id},i)=>{
+   let [pick,num]=$('pickRows').rows[i].querySelectorAll('input')
+   pick.onchange=()=>{num.value=pick.checked?1:0;counts.set(id,+num.value);tally()}
+   num.oninput=()=>{pick.checked=+num.value>0;counts.set(id,Math.max(0,Math.floor(+num.value)));tally()}
+  })
+  tally()
+ }
+ function filter(){
+  let totals=new Map()
+  for(let l of f.scope.value==='current'?labelLots:all){
+   if(f.Site.value&&D.location[l.location].site!==f.Site.value)continue
+   if(f.Location.value){
+    let k=l.location
+    while(k&&k!==f.Location.value)k=D.location[k].parent
+    if(!k)continue
+   }
+   if(f.Container.value&&l.container!==f.Container.value||f.Batch.value&&l.batch!==f.Batch.value)continue
+   totals.set(l.product,(totals.get(l.product)||0)+l.qty)
+  }
+  let catalog=f.scope.value==='catalog'&&![f.Site,f.Location,f.Container,f.Batch].some(x=>x.value)
+  rows=entries(D.product).filter(([id,p])=>(catalog||totals.has(id))&&(!f.Category.value||p.category===f.Category.value)&&nameOf('category',p.category).startsWith(f.Type.value)).map(([id,p])=>({id,p,n:+(totals.get(id)||0).toFixed(6)})).sort((a,b)=>a.p.name.localeCompare(b.p.name))
+  counts.clear()
+  rows.forEach(r=>counts.set(r.id,single&&single.product!==r.id?0:1))
+  drawRows()
+ }
+ for(let x of [f.scope,f.Site,f.Location,f.Container,f.Type,f.Category,f.Batch])x.onchange=()=>{
+  if(x===f.Site){f.Location.value='';f.Container.value=''}
+  if(x===f.Location)f.Container.value=''
+  for(let opt of f.Location.options)opt.hidden=!!(opt.value&&f.Site.value&&D.location[opt.value].site!==f.Site.value)
+  filter()
+ }
+ f.term.oninput=drawRows
+ $('selAll').onclick=()=>{visible.forEach(r=>counts.set(r.id,counts.get(r.id)||1));drawRows()}
+ $('none').onclick=()=>{counts.clear();drawRows()}
+ $('one').onclick=()=>{visible.forEach(r=>{if(counts.get(r.id))counts.set(r.id,1)});drawRows()}
+ $('amount').onclick=()=>{visible.forEach(r=>{if(counts.get(r.id))counts.set(r.id,Math.ceil(r.n))});drawRows()}
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  try{await dataFile(rows.filter(r=>counts.get(r.id)).map(r=>[r.id,'EA',0,counts.get(r.id)]),f.fmt.value)}catch(err){$('labelError').textContent=err.message}
+ }
+ filter()
+}
+function containerFile(id){
+ show('<h2>'+id+'</h2>'+btn('Excel',"dataFile([['"+id+"','CS',0,1]],'xlsx')")+btn('CSV',"dataFile([['"+id+"','CS',0,1]],'csv')")+'<p id=labelError></p>'+btn('Close',"$('modal').close()"))
+}
+async function dataFile(items,format){
+ let res=await fetch('/labels',{method:'POST',headers:{'X-Supplies':'1','Content-Type':'application/json'},body:JSON.stringify(items.every(x=>x[1]==='EA'&&x[3]===1)?{products:items.map(x=>x[0]),format,rev:D.rev}:{items,format,rev:D.rev})})
+ if(!res.ok){$('labelError').textContent=await res.text();return}
+ let a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download='supplies-label-data.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function receive(i){
+ if(!entries(D.location).length)return edit('location','','Add')
+ edit('lot','','Add',{product:i})
+}
+const input=(key,title,value='',t='text',attr='')=>'<label>'+title+'<input name="'+key+'" type="'+t+'" value="'+esc(value)+'" '+attr+'></label>'
+function edit(kind,id='',action='Add',initial={}){
+ let v=D[kind][id]||initial,add=action==='Add',changing=action==='Change',stock=kind==='lot',prod=kind==='product'
+ if((stock||kind==='location'||kind==='container')&&add&&!entries(D.site).length)return edit('site')
+ if(stock&&add&&!entries(D.location).length)return edit('location')
+ if(stock&&add&&!v.product)return findProduct()
+ let html='',title=action+' '+(stock?'stock':kind),revision=D.rev
+ function field(k,n,t='text',attrs=''){html+=input(k,n,v[k]??'',t,attrs)}
+ function select(k,n,val=v[k]){html+='<label>'+n+'<select required name="'+k+'">'+choices(k,val)+'</select></label>'}
+ if(stock){
+ if(add){select('product','Product');html+=btn('Find or add product','findProduct()')}
+ else html+='<p class=wide>'+esc(D.product[v.product].name)+' Â· '+v.qty+' '+esc(nameOf('unit',D.product[v.product].unit))+' Â· '+esc(loc(v.location))+'</p>'
+ if(add||action==='Move')html+='<div id=picker class="wide grid"></div>'
+ html+=input('qty','Loose units',0,'number','step="0.000001" min=0 required autofocus')+
+ input('cases','Sealed cases (CS)',0,'number','min=0 step=1 required')+
+ input('caseSize','Units per case','', 'number','min=2 step=1')+'<p id=packTotal class=wide></p>'
+ if(add||changing){
+ html+=input('purchased','Purchased',v.purchased??today(),'date')
+ field('expires','Expiration','date');field('cost','Cost per unit','number','step="any" min=0')
+ field('made','Produced / canned','date');field('batch','Batch number');field('method','Preservation method');field('notes','Notes')
+ }
+ }else if(kind==='container'){
+ field('name','Container name (optional)')
+ html+='<p>Changing the location moves all contents together.</p><div class="wide grid" id=picker></div>'
+ }else if(kind==='category'){
+ let [group,...rest]=(v.name||'Food / ').split(' / ')
+ html='<label>Type<select name=group>'+opts([['Food','Food'],['Supplies','Supplies']],group)+'</select></label>'+input('name','Category',rest.join(' / '),'text','required')
+ }else{
+ if(kind==='location'){
+  let level=v.level||'area'
+  title=(add?'Add ':'Edit ')+level
+  if(v.parent)html+='<p class=wide>'+esc(loc(v.parent))+'</p>'
+  else if(v.site)html+='<p class=wide>'+esc(nameOf('site',v.site))+'</p>'
+  else select('site','Site',site)
+ }
+ if(prod){
+ if(v.photo)html+='<img width=80 src="/photo/'+id+'">'
+ field('upc','UPC (optional)','text','inputmode=numeric')
+ html+=btn('Look up UPC','lookup()')+'<p class=wide id=lookupStatus></p>'
+ }
+ field('name',kind==='location'?'Name (e.g. '+({area:'Basement',rack:'Rack 01',floor:'Floor',shelf:'Shelf 01'}[v.level||'area'])+')':'Name','text','required autofocus')
+ if(prod){
+ select('category','Category');select('unit','Stock unit',v.unit||'U000001')
+ field('short','Short label description');field('caseSize','Default units per case (CS)','number','min=2 step=1');field('description','Description');field('brand','Brand');field('size','Package / jar size');field('capacity','Container capacity (with unit)')
+ field('minimum','Minimum stock','number','min=0 step=any')
+ field('serving','Serving size');field('calories','Calories per serving','number','min=0 step=any')
+ field('nutrition','Nutrients per serving')
+ html+='<label class=wide>Notes / ingredients<textarea name=notes>'+esc(v.notes)+'</textarea></label><input type=hidden name=image>'
+ }
+ }
+ if(!add)html+=input('reason','Reason (optional)')
+ show('<form id=editor><div class=line><h2>'+title+'</h2><span>'+id+'</span></div><div class=grid>'+html+'</div><p id=error role=alert></p><div class=line>'+(changing?btn('Delete','removeRecord()','danger'):'')+'<div class=space></div>'+btn('Cancel',"$('modal').close()")+'<button class=primary>'+(add?'Save '+(kind==='location'?v.level||'area':kind):changing?'Save changes':action)+'</button></div></form>')
+ let form=$('editor')
+ if(kind==='container')picker(v.location||target,'Container location',false)
+ if(stock&&(add||action==='Move'))picker(add?target:'',add?'Location':'Destination')
+ if(stock){packing(form,v,action);let q=form.elements.qty;q.focus();q.select()}
+ if(prod&&add){
+  let hints=document.createElement('div')
+  hints.className='wide';hints.style='max-height:190px;overflow:auto'
+  let field=form.elements.namedItem('name')
+  field.parentElement.after(hints)
+  field.oninput=()=>{
+   let q=cleanName(field.value),list=q?productMatches(q):[]
+   let exact=list.some(([,p])=>cleanName(p.name)===q)
+   form.querySelector('.primary').disabled=exact
+   hints.innerHTML=list.length?'<p class="active">'+(exact?'Name already in use. Receive it or include a distinct size or brand.':'Possible matches in your catalog')+'</p>'+productRows(list):''
+  }
+  field.oninput()
+ }
+ if(prod&&v.upc&&add)lookup()
+ if(prod)form.elements.upc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookup()}}
+ async function submit(a){
+ let values=Object.fromEntries(new FormData(form))
+ if(kind==='location')Object.assign(values,{site:v.site||values.site,parent:v.parent||'',level:v.level||'area'})
+ if(kind==='category')values.name=values.group+' / '+values.name.trim()
+ if(stock&&!add&&changing)Object.assign(values,{location:v.location,product:v.product})
+ try{
+ let result=await api('save',{kind,id,action:a,values,reason:values.reason,rev:revision})
+ if(kind==='location'&&add){
+  expanded.add(values.site)
+  if(values.parent)expanded.add(values.parent)
+ }
+ if(stock&&values.location)target=values.location
+ if(kind==='location'&&add&&page!=='Administration')target=result.id
+ $('modal').close();await refresh()
+ notice(a+' saved Â· '+result.id)
+ if(prod&&add&&(page==='Inventory'||initial.receiving))receive(result.id)
+ }catch(e){$('error').textContent=e.message}
+ }
+ form.onsubmit=e=>{e.preventDefault();submit(action)}
+ window.removeRecord=()=>{if(confirm('Delete '+id+'? The history will remain.'))submit('Delete')}
+}
+async function lookup(){
+ let form=$('editor'),f=form.elements,code=f.upc.value.trim(),status=$('lookupStatus')
+ if(!/^\d{8,14}$/.test(code)){status.textContent='Enter an 8â€“14 digit barcode.';return}
+ status.textContent='Checking Open Food Factsâ€¦'
+ try{
+ let data=await api('lookup/'+code)
+ if(form!==$('editor')||code!==f.upc.value.trim())return
+ for(let [k,x] of entries(data))if(f[k]&&!f[k].value&&x!=null)f[k].value=x
+ f.namedItem('name').oninput?.()
+ status.textContent=entries(data).length?'Review the downloaded fields before saving.':'No match. Enter details manually.'
+ }catch{status.textContent='Lookup unavailable. Enter details manually.'}
+}
+$('target').onchange=e=>{target=e.target.value;$('scan').focus()}
+$('scanform').onsubmit=e=>{
+ e.preventDefault();let code=$('scan').value.trim();$('scan').value=''
+ if(Object.hasOwn(D.location,code)){target=code;$('target').value=code;notice('Receiving at '+loc(code));$('scan').focus();return}
+ if(Object.hasOwn(D.container,code))return contents(code)
+ if(Object.hasOwn(D.lot,code))return edit('lot',code,'Change')
+ let found=entries(D.product).find(([i,p])=>i===code||code&&p.upc===code)
+ if(found)return page==='Products'?edit('product',found[0],'Change'):receive(found[0])
+ if(/^\d{4,20}$/.test(code))edit('product','','Add',{upc:code})
+ else if(!/^[PLB]\d+$/i.test(code))findProduct(code)
+ else notice('Unrecognized barcode. Check the label.')
+}
+refresh()
+</script></html>
